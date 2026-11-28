@@ -48,14 +48,18 @@ func (m treePane) view() string {
 	rows := m.tree.Rows()
 	h := m.bodyHeight()
 	if m.help {
-		lines := m.helpLines()
-		for i := 0; i < h; i++ {
+		lines := m.helpLines(m.width)
+		for i := m.helpTop; i < m.helpTop+h; i++ {
 			if i < len(lines) {
 				b.WriteString(ansi.Truncate(lines[i], m.width, "…"))
 			}
 			b.WriteString("\n")
 		}
-		b.WriteString(styleStatus.Render(pad(" F1 esc q  close help", "", m.width)))
+		where := "all"
+		if len(lines) > h {
+			where = fmt.Sprintf("%d–%d of %d", m.helpTop+1, min(m.helpTop+h, len(lines)), len(lines))
+		}
+		b.WriteString(styleStatus.Render(pad(" F1 esc q  close help · j k ctrl+d ctrl+u g G scroll", where+" ", m.width)))
 		return b.String()
 	}
 	for i := m.top; i < m.top+h; i++ {
@@ -176,22 +180,37 @@ func fitLeft(s string, width int) string {
 	return s + strings.Repeat(" ", width-w)
 }
 
-// helpLines renders the keymap table: a heading per group, then `keys   what`.
-// Then the options, from the same table :set and config.toml use.
-func (m treePane) helpLines() []string {
+// helpLines renders the keymap table for a pane width wide: a heading per group, then
+// `keys   what`, a long what wrapped under itself. Then the options, from the same table :set
+// and config.toml use.
+func (m treePane) helpLines(width int) []string {
 	var lines []string
+	// item is a line of keys and what they do, the what wrapped to the width at column at.
+	item := func(keys string, at int, what string, st lipgloss.Style) {
+		w := max(10, width-at)
+		for i, l := range strings.Split(ansi.Wordwrap(what, w, ""), "\n") {
+			l = ansi.Hardwrap(l, w, true)
+			for j, part := range strings.Split(l, "\n") {
+				lead := strings.Repeat(" ", at)
+				if i == 0 && j == 0 && keys != "" {
+					lead = "   " + styleHelpKey.Render(fmt.Sprintf("%-*s", at-3, keys))
+				}
+				lines = append(lines, lead+st.Render(part))
+			}
+		}
+	}
+	plainText := lipgloss.NewStyle()
 	for _, g := range keymap {
 		lines = append(lines, "")
 		if g.title != "" {
 			lines = append(lines, " "+styleHelpTitle.Render(g.title))
 		}
 		for _, b := range g.bindings {
-			keys := strings.ReplaceAll(b.keys, " ", " · ")
 			if b.keys == "" { // a note under the group
-				lines = append(lines, "   "+styleSummary.Render(b.what))
+				item("", 3, b.what, styleSummary)
 				continue
 			}
-			lines = append(lines, "   "+styleHelpKey.Render(fmt.Sprintf("%-16s", keys))+b.what)
+			item(strings.ReplaceAll(b.keys, " ", " · "), 19, b.what, plainText)
 		}
 	}
 	lines = append(lines, "", " "+styleHelpTitle.Render("Options"))
@@ -200,15 +219,15 @@ func (m treePane) helpLines() []string {
 		if o.short != "" {
 			names += " · " + o.short
 		}
-		lines = append(lines, "   "+styleHelpKey.Render(fmt.Sprintf("%-22s", names))+o.what)
+		item(names, 25, o.what, plainText)
 	}
 	where := m.configPath
 	if where == "" {
 		where = "config.toml"
 	}
-	return append(lines,
-		"   "+styleSummary.Render(":set name · noname · name! · name=n · name? · :set all"),
-		"   "+styleSummary.Render("every session: [set] in "+where))
+	item("", 3, ":set name · noname · name! · name=n · name? · :set all", styleSummary)
+	item("", 3, "every session: [set] in "+where, styleSummary)
+	return lines
 }
 
 // pad lays left and right text across width, cutting left if they do not fit.

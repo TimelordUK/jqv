@@ -40,6 +40,7 @@ type treePane struct {
 	track   bool      // :set track, f8: the tree follows the table's cursor (DESIGN §33, T-032)
 	depth   int       // :set depth, how far the document opened at the start
 	help    bool      // the help overlay is showing
+	helpTop int       // its first line on screen
 	pending string    // first key of a two-key chord ("z", "g"), or ""
 	status  string    // one-shot message, cleared by the next key
 	matched *doc.Node // the block % or ]} last went to the end of; % at that end returns to it
@@ -131,12 +132,30 @@ func (m treePane) listRows() int {
 func (m *treePane) key(k string) tea.Cmd {
 	m.status = ""
 	if m.help {
+		h := m.bodyHeight()
 		switch k {
 		case "f1", "esc", "q":
 			m.help = false
 		case "ctrl+c":
 			return tea.Quit
+		case "j", "down":
+			m.helpTop++
+		case "k", "up":
+			m.helpTop--
+		case "ctrl+d":
+			m.helpTop += max(1, h/2)
+		case "ctrl+u":
+			m.helpTop -= max(1, h/2)
+		case "ctrl+f", "pgdown", " ":
+			m.helpTop += max(1, h-2)
+		case "ctrl+b", "pgup":
+			m.helpTop -= max(1, h-2)
+		case "g", "home":
+			m.helpTop = 0
+		case "G", "end":
+			m.helpTop = len(m.helpLines(m.width))
 		}
+		m.helpTop = max(0, min(m.helpTop, len(m.helpLines(m.width))-h))
 		return nil
 	}
 	if p := m.pending; p != "" {
@@ -187,7 +206,7 @@ func (m *treePane) key(k string) tea.Cmd {
 	case "(":
 		m.element(-1)
 	case "f1":
-		m.help = true
+		m.help, m.helpTop = true, 0
 	case "n":
 		m.jump(m.forward)
 	case "N":

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/TimelordUK/jqv/internal/config"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // typed sends a : command line, one rune at a time, as the terminal would.
@@ -104,7 +105,7 @@ func TestConfigure(t *testing.T) {
 func TestHelpListsOptions(t *testing.T) {
 	m := testModel(t)
 	m.Configure(config.Config{Path: `C:\x\jqv\config.toml`})
-	text := strings.Join(m.helpLines(), "\n")
+	text := strings.Join(strings.Fields(ansi.Strip(strings.Join(m.helpLines(m.width), " "))), " ") // wrapped lines joined again
 	for _, o := range options {
 		if !strings.Contains(text, o.name) || !strings.Contains(text, o.what) {
 			t.Errorf("help lacks option %s", o.name)

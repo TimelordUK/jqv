@@ -61,7 +61,7 @@ var keymap = []keyGroup{
 		{"f7", "hide the table, or show it again"},
 		{"f8", "tracking: the tree follows the table's cursor to the row's record and field; again to stop (:set track)"},
 		{"f9", "zoom the pane with focus"},
-		{"", "in the table: j k up down pgup pgdown G home move · h l left right 0 $ columns"},
+		{"", "in the table: j k up down ctrl+d ctrl+u ctrl+f ctrl+b pgup pgdown G end home move · h l left right 0 $ columns"},
 	}},
 	{"Stages (DESIGN §28)", []binding{
 		{"J K", "the stage cursor: the tree shows what goes into a stage, the table what comes out; J past the last locks it"},

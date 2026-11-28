@@ -169,7 +169,7 @@ func TestHelpCoversKeys(t *testing.T) {
 
 func TestHelpOpensAndCloses(t *testing.T) {
 	m := press(send(testModel(t), tea.WindowSizeMsg{Width: 80, Height: 40}), "f1")
-	if !m.help || !strings.Contains(m.View(), "fold everything under the cursor") {
+	if !m.help || !strings.Contains(m.View(), "half page down") {
 		t.Fatal("F1 should show the help")
 	}
 	if m = press(m, "j"); !m.help || m.cursor != 0 {
@@ -680,5 +680,38 @@ func TestScrollLock(t *testing.T) {
 	m = press(m, "z l z l")
 	if m.lock || strings.Contains(m.View(), "locked") {
 		t.Fatal("zl again should unlock")
+	}
+}
+
+// From daily use: the help is longer than a screen, and what didn't fit was out of reach. It
+// scrolls with the tree's keys, and a long line wraps under itself rather than being cut.
+func TestHelpScrollsAndWraps(t *testing.T) {
+	m := press(send(testModel(t), tea.WindowSizeMsg{Width: 70, Height: 24}), "f1")
+	if strings.Contains(m.View(), "every session") {
+		t.Fatal("the whole help fits on 24 rows; the test needs a longer help")
+	}
+	m = press(m, "G")
+	if v := m.View(); !strings.Contains(v, "every session") || !strings.Contains(v, "track") {
+		t.Errorf("G: the end of the help, the options, isn't on show:\n%s", v)
+	}
+	if m = press(m, "g"); !strings.Contains(m.View(), "Move") {
+		t.Error("g: back at the top, Move isn't on show")
+	}
+	m = press(m, "j")
+	top := m.helpTop
+	if top != 1 || !m.help || m.cursor != 0 {
+		t.Errorf("j: help top %d, help %v, tree cursor %d; want 1, open, unmoved", top, m.help, m.cursor)
+	}
+	if m = press(m, "k k"); m.helpTop != 0 {
+		t.Errorf("k past the top: %d", m.helpTop)
+	}
+	for _, l := range m.helpLines(70) {
+		if ansi.StringWidth(l) > 70 {
+			t.Errorf("a help line is %d wide, past 70: %q", ansi.StringWidth(l), ansi.Strip(l))
+		}
+	}
+	all := ansi.Strip(strings.Join(m.helpLines(70), " "))
+	if !strings.Contains(strings.Join(strings.Fields(all), " "), "again to stop (:set track)") {
+		t.Error("the end of f8's long line is lost, not wrapped")
 	}
 }

@@ -118,7 +118,7 @@ Vim-shaped, inside the TUI only. Chords use a pending first key shown in the sta
 | `esc` | clear the search highlight |
 | `zz` `zt` `zb` | scroll the cursor to the middle / top / bottom |
 | `zl` | lock the cursor to the middle row, or unlock (vim's `scrolloff=999`; the ends of the document still stop it). `zt` and `zb` end the lock |
-| `F1` | help: every key, from `internal/tui/keys.go` |
+| `F1` | help: every key, from `internal/tui/keys.go`, and the options. Longer than a screen, so it scrolls (`j` `k` `ctrl+d` `ctrl+u` `ctrl+f` `ctrl+b` `g` `G`) and long lines wrap (T-033) |
 | `q` | quit |
 
 Planned: a key into the query bar (`i`, since `:` is now vim's command line), `K` to show the AST of the query (as nvim's
