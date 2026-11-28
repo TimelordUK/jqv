@@ -2916,6 +2916,35 @@ switches off there, and the status line says so.
 - **Cost.** One run gives the paths alongside the rows, so following the cursor is a lookup,
   not a run, and stays off the keystroke path (§26).
 
+### 33.2a Built: table → tree (2026-11-28)
+
+- **The run.** `pick.Pipeline.Tracked(n)` writes the first *n* stages as
+  `path(GRAIN) as $__jqv_src | getpath($__jqv_src) | {…} | stage… | {row: ., src: $__jqv_src}`
+  and `pick.Untrack` splits the outputs back into rows and sources (`Run.Srcs`). The stages
+  are joined unbracketed: `|` binds loosest, so `.a, .b` and a binding stage (`.x as $p`)
+  still take the wrapping as theirs, and the variable reaches the end. The workspace runs
+  this for both the table's run and the tree's input run; the program on show is untouched.
+  On the VWAP document it costs about 0.4 ms over 990 rows.
+- **When it is off.** Only a program starting with picks has a grain to bind. Every stage
+  after the picks works a row at a time by construction (a pipe can't reach back round the
+  rows to gather them), so "a stage that gathers" (§33.1) can only be a program that doesn't
+  start with picks. Then the table's status line says `not tracked: the program doesn't
+  start with picks`.
+- **Only from the table.** The tree follows while the table has focus (and on `f6` into it,
+  and on a new result while there), never while picking in the tree, so `space` doesn't
+  send the tree to row 1. It peeks as the finder does: what it opened for one row it closes
+  on the next, and a key to the tree hands what is open over to the user.
+- **Where it lands.** On the document (stage cursor on the picks): the record at the source
+  path, then the column's `Path` in it. A joined column, or a sub-join's column, lands on the
+  outer record for now (the join's own path is to come, §33.1). With the tree showing a
+  stage's input: at the end slot, the rows are the tree's values one for one; on a stage,
+  the value going in with the same source, preferring an equal value (a filter keeps rows
+  whole), and on it the column's key.
+- **The key: `f8`**, beside `f6` `f7` `f9`, the workbench's pane keys; also `:set track` /
+  `:set notrack` and `track = false` in config.toml. A flag option may now default on.
+- **Still to come:** tree → table (the row marked, or `left out by stage 2`), and the join's
+  own path in the source.
+
 ### 33.3 The worked example: a VWAP order's fills (owner 2026-11-26)
 
 `testdata/production_vwap_final.json` is 3320 order events in one array: a client order, its

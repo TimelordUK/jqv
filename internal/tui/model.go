@@ -37,11 +37,14 @@ type treePane struct {
 	number  bool      // :set nu, row numbers in a gutter
 	relnum  bool      // :set rnu, numbers relative to the cursor
 	lock    bool      // zl, the cursor stays on the middle row
+	track   bool      // :set track, f8: the tree follows the table's cursor (DESIGN §33, T-032)
 	depth   int       // :set depth, how far the document opened at the start
 	help    bool      // the help overlay is showing
 	pending string    // first key of a two-key chord ("z", "g"), or ""
 	status  string    // one-shot message, cleared by the next key
 	matched *doc.Node // the block % or ]} last went to the end of; % at that end returns to it
+
+	tracked []*doc.Node // what following the table opened, closed again on the next row
 
 	// The prompt line. While typing after /, ? or :, prompt is that character and input the text.
 	prompt  string
@@ -79,6 +82,7 @@ func newTreePane(ws *Workspace) treePane {
 		nodes: nodes,
 		tree:  tree.New(d.Root),
 		depth: 1,
+		track: true,
 		Copy:  func(string) error { return fmt.Errorf("no clipboard") },
 	}
 }
@@ -786,6 +790,7 @@ func (m *treePane) showInput() {
 	if fromDoc {
 		m.docTree, m.docCursor, m.docTop = m.tree, m.cursor, m.top
 	}
+	m.tracked = nil // opened in the other tree
 	switch {
 	case want == m.doc.Root:
 		m.tree, m.cursor, m.top = m.docTree, m.docCursor, m.docTop

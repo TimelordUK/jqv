@@ -36,6 +36,8 @@ type tablePane struct {
 	left     int    // first column on screen
 	fitted   int    // the width the layout's columns were fitted to
 	want     string // a column to put the cursor on when the next result is in: the one just picked
+	// untracked: tracking is on but these rows have no sources to follow (DESIGN §33.1)
+	untracked bool
 }
 
 // refresh lays out the workspace's latest result, keeping the cursor on the same row number
@@ -318,6 +320,9 @@ func (p tablePane) statusBar() string {
 		c := p.layout.Columns[p.col]
 		left = " " + c.Name + ": " + p.layout.Full(p.row, p.col)
 		right = fmt.Sprintf("table %d/%d ", p.row+1, p.rows())
+		if p.untracked {
+			right = "not tracked: the program doesn't start with picks · " + right
+		}
 	}
 	return styleStatus.Render(pad(left, right, p.width))
 }

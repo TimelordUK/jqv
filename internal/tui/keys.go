@@ -59,6 +59,7 @@ var keymap = []keyGroup{
 		{"x", "on an array of values in a record, or a value in one: a row for each, beside the picks (cross join); again to undo"},
 		{"f6", "move between the tree and the table"},
 		{"f7", "hide the table, or show it again"},
+		{"f8", "tracking: the tree follows the table's cursor to the row's record and field; again to stop (:set track)"},
 		{"f9", "zoom the pane with focus"},
 		{"", "in the table: j k up down pgup pgdown G home move · h l left right 0 $ columns"},
 	}},

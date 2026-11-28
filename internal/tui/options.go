@@ -18,7 +18,8 @@ type option struct {
 	flag  func(m *treePane) *bool
 	num   func(m *treePane) *int
 	least int               // smallest value of a number option
-	def   int               // default of a number option; flags default to off
+	def   int               // default of a number option
+	on    bool              // default of a flag: off unless this says so
 	after func(m *treePane) // runs after the value changes
 }
 
@@ -30,6 +31,8 @@ var options = []option{
 		flag: func(m *treePane) *bool { return &m.relnum }},
 	{name: "scrolllock", what: "keep the cursor on the middle row (zl)",
 		flag: func(m *treePane) *bool { return &m.lock }},
+	{name: "track", what: "the tree follows the table's cursor to the row's record (f8)",
+		flag: func(m *treePane) *bool { return &m.track }, on: true},
 	{name: "depth", what: "how far the document is open at the start (z1–z9 for now)",
 		num: func(m *treePane) *int { return &m.depth }, least: 1, def: 1,
 		after: func(m *treePane) {
@@ -62,7 +65,7 @@ func (o *option) show(m *treePane) string {
 
 func (o *option) isDefault(m *treePane) bool {
 	if o.flag != nil {
-		return !*o.flag(m)
+		return *o.flag(m) == o.on
 	}
 	return *o.num(m) == o.def
 }

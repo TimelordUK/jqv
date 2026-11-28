@@ -6,6 +6,7 @@
 number = true            # row numbers in a gutter (nu)
 # relativenumber = false # row numbers relative to the cursor (rnu)
 # scrolllock = false     # keep the cursor on the middle row (zl)
+# track = true           # the tree follows the table's cursor to the row's record (f8)
 depth = 2                # how far the document is open at the start
 
 [repl]

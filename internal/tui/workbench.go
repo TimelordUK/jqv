@@ -64,12 +64,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.ws.ran(msg) {
 			m.table.refresh(m.ws.Columns())
 			m.showInput()
+			m.reveal()
 		}
 	case tea.KeyMsg:
 		cmd = m.key(msg)
 		m.follow()
 		m.showInput()
 		m.arrange()
+		m.reveal()
 	}
 	return m, cmd
 }
@@ -80,7 +82,7 @@ func (m *Model) key(msg tea.KeyMsg) tea.Cmd {
 	k := msg.String()
 	if m.prompt == "" && !m.help {
 		switch k {
-		case "f6", "f7", "f9":
+		case "f6", "f7", "f8", "f9":
 			m.status = ""
 			if m.ws.Program() == "" {
 				m.status = "nothing picked yet: space on a field in a record picks it"
@@ -94,6 +96,12 @@ func (m *Model) key(msg tea.KeyMsg) tea.Cmd {
 			case "f7": // show or hide the table; the program stays
 				m.layout = 1 - m.layout
 				m.focus, m.zoom = focusTree, false
+			case "f8": // the tree follows the table, or stops (T-032)
+				m.track = !m.track
+				m.status = "tracking off: f8 for the tree to follow the table again"
+				if m.track {
+					m.status = "tracking: the tree follows the table's cursor"
+				}
 			case "f9":
 				if m.layout == pickLayout {
 					m.zoom = !m.zoom
@@ -139,6 +147,7 @@ func (m *Model) key(msg tea.KeyMsg) tea.Cmd {
 			return m.table.key(k)
 		}
 	}
+	m.tracked = nil // the tree's own keys: what following opened is the user's now
 	return m.treePane.update(msg)
 }
 

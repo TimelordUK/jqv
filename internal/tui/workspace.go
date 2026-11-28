@@ -65,6 +65,9 @@ type Run struct {
 	query.Result
 	Took    time.Duration
 	Running bool // asked for, not back yet; Result is the previous program's meanwhile
+	// Srcs is each value's source: the path of the record it came from (DESIGN §33.1), one
+	// per value. nil when the program can't be tracked: it doesn't start with picks.
+	Srcs [][]any
 }
 
 // runOptions bound the TUI's runs. A table wants every row, so the cap is far above the
@@ -221,29 +224,38 @@ func (w *Workspace) run() tea.Cmd {
 		w.result, w.input, w.inRoot = Run{}, Run{}, nil
 		return nil
 	}
-	out := w.stages.Upto(min(w.at+1, len(w.stages)))
+	nOut := min(w.at+1, len(w.stages))
+	out := w.stages.Upto(nOut)
 	in := w.stages.Upto(w.at) // "" at the first stage: the document
 	w.result.Running = true
 	if in != "" {
 		w.input.Running = true
 	}
-	gen, d, cols := w.gen, w.Doc(), w.Columns()
+	gen, d, cols, st, at := w.gen, w.Doc(), w.Columns(), w.stages, w.at
 	ctx, cancel := context.WithCancel(context.Background())
 	w.cancel = cancel
 	return func() tea.Msg {
-		one := func(p string) Run {
+		// one runs the first n stages, tracked when they can be: the same rows, each with
+		// where it came from, in the one run (§33.2: following is then a lookup).
+		one := func(p string, n int) Run {
 			start := time.Now()
+			if tr, ok := st.Tracked(n); ok {
+				r := d.Session().Run(ctx, tr, runOptions)
+				rows, srcs := pick.Untrack(r.Values)
+				r.Values = rows
+				return Run{Program: p, Result: r, Took: time.Since(start), Srcs: srcs}
+			}
 			r := d.Session().Run(ctx, p, runOptions)
 			return Run{Program: p, Result: r, Took: time.Since(start)}
 		}
-		msg := ranMsg{gen: gen, out: one(out)}
+		msg := ranMsg{gen: gen, out: one(out, nOut)}
 		switch in {
 		case "":
 			return msg
 		case out:
 			msg.in = msg.out
 		default:
-			msg.in = one(in)
+			msg.in = one(in, at)
 		}
 		if msg.in.Err == nil {
 			order := d.Order().With([][]string{cols})
