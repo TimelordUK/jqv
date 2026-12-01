@@ -39,11 +39,31 @@ func (m *Model) source(out Run) *doc.Node {
 	row := m.table.row
 	col := m.table.layout.Columns[m.table.col].Name
 	if m.onDocument() {
-		n := at(m.doc.Root, out.Srcs[row])
+		src := out.Srcs[row]
+		n := at(m.doc.Root, src.Record)
 		if n == nil {
 			return nil
 		}
 		f, _ := m.ws.Form()
+		// A join's columns are in its element (§34): a sub-join's inner fields, or the value
+		// itself. The inner object wins a clash of names, as `+` does.
+		if el := at(n, src.Join); src.Join != nil && el != nil {
+			if f.Sub != nil {
+				for _, c := range f.Sub.Columns {
+					if c.Name == col {
+						if v := keyed(el, c.Path); v != nil {
+							return v
+						}
+						return el
+					}
+				}
+			}
+			for _, c := range f.Columns {
+				if c.Name == col && c.Join != nil {
+					return el
+				}
+			}
+		}
 		for _, c := range f.Columns {
 			if c.Name == col && c.Path != nil {
 				if v := keyed(n, c.Path); v != nil {
@@ -51,7 +71,7 @@ func (m *Model) source(out Run) *doc.Node {
 				}
 			}
 		}
-		return n // a joined column, or a record without the field: the record
+		return n // a record without the field: the record
 	}
 	// The tree is what goes into the cursor's stage, a value per row (§28.2): at the end the
 	// rows themselves, else the rows going in, the one with the same source.

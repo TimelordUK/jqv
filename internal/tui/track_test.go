@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -72,5 +73,69 @@ func TestTrackThroughStages(t *testing.T) {
 	m = do(m, "K")
 	if got, want := m.Cursor().Path(), fmt.Sprintf(".[%d].Status", kept[1]); got != want {
 		t.Errorf("on the filter: tree on %s, want %s, the second row's record going in", got, want)
+	}
+}
+
+// DESIGN §34, V-028: after x the gutter shows each row's record and the joined element's
+// index, and the tree follows onto the element itself, not just its record.
+func TestTrackJoinedValues(t *testing.T) {
+	m := do(landOn(t, open(t, "orgchart.json"), ".[1].id"), "space")
+	m = do(landOn(t, m, ".[1].direct_reports"), "x f6 $")
+	if got := m.table.labels[:3]; got[0] != "0·0" || got[1] != "0·1" || got[2] != "0·2" {
+		t.Errorf("gutter %q, want 0·0 0·1 0·2: .[0]'s reports", got)
+	}
+	if !strings.Contains(m.View(), "src") {
+		t.Error("no src header over the gutter")
+	}
+	if got := m.Cursor().Path(); got != ".[0].direct_reports[0]" {
+		t.Fatalf("tree on %s, want .[0].direct_reports[0]", got)
+	}
+	m = do(m, "G")
+	last := m.ws.Result().Srcs[m.table.rows()-1]
+	if got, want := m.Cursor().Path(), fmt.Sprintf(".[%v].direct_reports[%v]", last.Record[0], last.Join[1]); got != want {
+		t.Errorf("G: tree on %s, want %s", got, want)
+	}
+	m = do(m, "0")
+	if got := m.Cursor().Key; got != "id" {
+		t.Errorf("on id: tree on %s, want the record's id", m.Cursor().Path())
+	}
+}
+
+// A join to records: the inner columns land in the joined record, the outer ones in the prize.
+func TestTrackJoinedRecords(t *testing.T) {
+	m := do(landOn(t, open(t, "nobel_prize.json"), ".prizes[0].year"), "space")
+	m = do(landOn(t, m, ".prizes[0].laureates"), "x")
+	m = do(landOn(t, m, ".prizes[0].laureates[0].firstname"), "space f6 $")
+	if got := m.Cursor().Path(); got != ".prizes[0].laureates[0].firstname" {
+		t.Fatalf("tree on %s, want .prizes[0].laureates[0].firstname", got)
+	}
+	m = do(m, "j")
+	if got := m.Cursor().Path(); got != ".prizes[0].laureates[1].firstname" {
+		t.Errorf("j: tree on %s, want Kenso's firstname", got)
+	}
+	if got := m.table.labels[1]; got != "0·1" {
+		t.Errorf("gutter %q, want 0·1", got)
+	}
+	m = do(m, "0")
+	if got := m.Cursor().Path(); got != ".prizes[0].year" {
+		t.Errorf("on year: tree on %s, want the prize's", got)
+	}
+}
+
+// Rows with no sources are numbered from 1 under "row"; :set noindex takes the gutter away.
+func TestIndexGutter(t *testing.T) {
+	var p tablePane
+	p.index = true
+	p.setLabels(Run{}, 3)
+	if p.head != "row" || strings.Join(p.labels, " ") != "1 2 3" || p.gutter() != 4 {
+		t.Errorf("untracked: %q %q gutter %d", p.head, p.labels, p.gutter())
+	}
+	m := do(onRecord(t), "j space f6")
+	if m.table.gutter() == 0 {
+		t.Fatal("no gutter by default")
+	}
+	m = do(m, "f6 : s e t space n o i n d e x enter")
+	if m.table.gutter() != 0 || strings.Contains(m.View(), " src ") {
+		t.Error(":set noindex left the gutter")
 	}
 }

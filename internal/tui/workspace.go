@@ -65,9 +65,10 @@ type Run struct {
 	query.Result
 	Took    time.Duration
 	Running bool // asked for, not back yet; Result is the previous program's meanwhile
-	// Srcs is each value's source: the path of the record it came from (DESIGN §33.1), one
-	// per value. nil when the program can't be tracked: it doesn't start with picks.
-	Srcs [][]any
+	// Srcs is each value's source: the path of the record it came from (DESIGN §33.1), and
+	// of a join's element in it (§34), one per value. nil when the program can't be tracked:
+	// it doesn't start with picks.
+	Srcs []pick.Source
 }
 
 // runOptions bound the TUI's runs. A table wants every row, so the cap is far above the

@@ -38,6 +38,7 @@ type treePane struct {
 	relnum  bool      // :set rnu, numbers relative to the cursor
 	lock    bool      // zl, the cursor stays on the middle row
 	track   bool      // :set track, f8: the tree follows the table's cursor (DESIGN §33, T-032)
+	index   bool      // :set index, the table's gutter of row sources (DESIGN §34, V-028)
 	depth   int       // :set depth, how far the document opened at the start
 	help    bool      // the help overlay is showing
 	helpTop int       // its first line on screen
@@ -84,6 +85,7 @@ func newTreePane(ws *Workspace) treePane {
 		tree:  tree.New(d.Root),
 		depth: 1,
 		track: true,
+		index: true,
 		Copy:  func(string) error { return fmt.Errorf("no clipboard") },
 	}
 }

@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -38,6 +39,57 @@ type tablePane struct {
 	want     string // a column to put the cursor on when the next result is in: the one just picked
 	// untracked: tracking is on but these rows have no sources to follow (DESIGN §33.1)
 	untracked bool
+
+	// The gutter (DESIGN §34, V-028), shown while index is on: each row's index in the
+	// document from its source (`37`, `3·1` after a join), or with no sources its place in
+	// the rows from 1, under a header that says which.
+	index  bool
+	labels []string
+	head   string
+}
+
+// gutter is the width the row labels take, with the space after them; 0 when off.
+func (p tablePane) gutter() int {
+	if !p.index || len(p.labels) == 0 {
+		return 0
+	}
+	w := ansi.StringWidth(p.head)
+	for _, l := range p.labels {
+		w = max(w, ansi.StringWidth(l))
+	}
+	return w + 1
+}
+
+// cells is the width the columns have: the pane less the margin and the gutter.
+func (p tablePane) cells() int { return max(1, p.width-1-p.gutter()) }
+
+// label is row i's gutter text, right-aligned to the gutter, or "" when there is none.
+func (p tablePane) label(i int) string {
+	g := p.gutter()
+	if g == 0 {
+		return ""
+	}
+	l := ""
+	if i >= 0 && i < len(p.labels) {
+		l = p.labels[i]
+	}
+	return strings.Repeat(" ", g-1-ansi.StringWidth(l)) + l + " "
+}
+
+// setLabels makes the gutter's labels for a run: from its sources when it has them.
+func (p *tablePane) setLabels(r Run, n int) {
+	p.labels = make([]string, n)
+	if len(r.Srcs) == n {
+		p.head = "src"
+		for i, s := range r.Srcs {
+			p.labels[i] = s.Label()
+		}
+		return
+	}
+	p.head = "row"
+	for i := range n {
+		p.labels[i] = strconv.Itoa(i + 1)
+	}
 }
 
 // refresh lays out the workspace's latest result, keeping the cursor on the same row number
@@ -51,7 +103,7 @@ func (p *tablePane) refresh(cols []string) {
 	if p.layout != nil && p.col < len(p.layout.Columns) {
 		keep = p.layout.Columns[p.col].Name
 	}
-	p.layout, p.msg, p.shown = nil, "", r.Program
+	p.layout, p.msg, p.shown, p.labels = nil, "", r.Program, nil
 	switch {
 	case r.Running:
 		return
@@ -65,6 +117,7 @@ func (p *tablePane) refresh(cols []string) {
 		return
 	}
 	p.layout = table.NewLayout(rows, table.Options{Columns: cols})
+	p.setLabels(r, rows.Len())
 	p.fitted = 0
 	p.col = min(p.col, len(p.layout.Columns)-1)
 	for j, c := range p.layout.Columns {
@@ -202,11 +255,11 @@ func (p *tablePane) scroll() {
 	p.col = max(0, min(p.col, len(p.columns())-1))
 	p.left = max(0, min(p.left, p.col))
 	if p.layout != nil {
-		if p.fitted != p.width {
-			p.layout.Fit(p.width - 1)
-			p.fitted = p.width
+		if p.fitted != p.cells() {
+			p.layout.Fit(p.cells())
+			p.fitted = p.cells()
 		}
-		for p.left < p.col && !contains(p.layout.Visible(p.left, p.width-1), p.col) {
+		for p.left < p.col && !contains(p.layout.Visible(p.left, p.cells()), p.col) {
 			p.left++
 		}
 	}
@@ -241,7 +294,7 @@ func (p tablePane) view() string {
 			lines = append(lines, styleError.Render(ansi.Truncate(" "+l, p.width, "…")))
 		}
 	case p.layout != nil:
-		vis := p.layout.Visible(p.left, p.width-1)
+		vis := p.layout.Visible(p.left, p.cells())
 		texts := make([]string, len(vis))
 		for i, j := range vis {
 			st := styleColHead
@@ -250,12 +303,20 @@ func (p tablePane) view() string {
 			}
 			texts[i] = st.Render(p.layout.Header(j))
 		}
-		lines = append(lines, " "+table.Line(texts))
+		head := ""
+		if g := p.gutter(); g > 0 {
+			head = styleSummary.Render(strings.Repeat(" ", g-1-ansi.StringWidth(p.head)) + p.head + " ")
+		}
+		lines = append(lines, " "+head+table.Line(texts))
 		used := 0
 		for i := p.top; i < p.rows() && used < p.bodyHeight(); i++ {
 			if i == p.row {
-				for _, l := range p.cursorLines(vis) {
-					l = ansi.Truncate(l, p.width, "…")
+				for k, l := range p.cursorLines(vis) {
+					gut := p.label(i)
+					if k > 0 {
+						gut = strings.Repeat(" ", ansi.StringWidth(gut))
+					}
+					l = ansi.Truncate(" "+gut+l[1:], p.width, "…")
 					lines = append(lines, styleCursor.Render(l+strings.Repeat(" ", max(0, p.width-ansi.StringWidth(l)))))
 					used++
 				}
@@ -264,7 +325,7 @@ func (p tablePane) view() string {
 			for x, j := range vis {
 				texts[x] = p.layout.Cell(i, j)
 			}
-			lines = append(lines, " "+table.Line(texts))
+			lines = append(lines, " "+styleSummary.Render(p.label(i))+table.Line(texts))
 			used++
 		}
 	}
@@ -357,5 +418,5 @@ func (p tablePane) cursorHeight() int {
 	if p.layout == nil || p.rows() == 0 {
 		return 1
 	}
-	return len(p.cursorLines(p.layout.Visible(p.left, p.width-1)))
+	return len(p.cursorLines(p.layout.Visible(p.left, p.cells())))
 }

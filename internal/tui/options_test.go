@@ -41,7 +41,7 @@ func TestSetForms(t *testing.T) {
 		{"set numbr", func(m Model) bool { return true }, "unknown option: numbr"},
 		{"set nu numbr", func(m Model) bool { return m.number }, "unknown option: numbr"},
 		{"set", func(m Model) bool { return true }, "all options at their defaults"},
-		{"set all", func(m Model) bool { return true }, "nonumber  norelativenumber  noscrolllock  track  depth=1"},
+		{"set all", func(m Model) bool { return true }, "nonumber  norelativenumber  noscrolllock  track  index  depth=1"},
 		{"set notrack", func(m Model) bool { return !m.track }, ""},
 	}
 	for _, c := range cases {

@@ -2874,6 +2874,12 @@ gives, as a table, filtered, summed, then go back to the code.
 2. **The code pane** (T-029), the IDE.
 3. **The inspector** (T-031), the builder opened from the IDE on a pinned result.
 
+**Order changed (owner, 2026-12-01).** The builder answers the questions it was built for,
+and the REPL has worked out what the editor should be, so the code pane comes next (§35).
+The folds, running sums and deltas (V-018, V-022 to V-024) wait. They are the inspector's
+later, so nothing built so far is wasted. Row sources in a gutter (§34) were done first, as
+a small fix from use.
+
 §31 (gestures with no table) is still a builder question, and waits on use as it said.
 
 ## 33. The tree and the table follow each other (proposal, owner 2026-11-26, T-032)
@@ -2942,8 +2948,8 @@ switches off there, and the status line says so.
   whole), and on it the column's key.
 - **The key: `f8`**, beside `f6` `f7` `f9`, the workbench's pane keys; also `:set track` /
   `:set notrack` and `track = false` in config.toml. A flag option may now default on.
-- **Still to come:** tree → table (the row marked, or `left out by stage 2`), and the join's
-  own path in the source.
+- **Still to come:** tree → table (the row marked, or `left out by stage 2`). The join's own
+  path in the source was built 2026-12-01 (§34).
 
 ### 33.3 The worked example: a VWAP order's fills (owner 2026-11-26)
 
@@ -2968,3 +2974,108 @@ is what a check is for, and it is the first test those folds get.
 ### 33.4 Later
 
 The inspector (§32.2) maps the same way between a stage's output in the IDE and its input.
+
+## 34. Where each row came from: the source gutter (built, owner 2026-12-01, V-028)
+
+From use: after `x` there was no way to tell which record a row came from, or which element
+of the joined array. Row numbers on screen don't help, because a filter drops rows and a
+join repeats a record. The tracked run (§33.2a) already knows each row's record, so the table
+shows it.
+
+### 34.1 The join's own path
+
+A row's source is now two paths (`pick.Source`): `Record`, the record's path in the
+document, and `Join`, the path of the joined element inside that record (nil without a
+join). The tracked run binds the join's array the way it binds the grain, so both reach the
+end of the program:
+
+```jq
+# a join to records: .prizes[] | {year} + (.laureates[]? | {firstname})
+path(.prizes[]) as $__jqv_src | getpath($__jqv_src) | {year} as $__jqv_out
+  | path(.laureates[]?) as $__jqv_join | getpath($__jqv_join) | $__jqv_out + {firstname}
+  | {row: ., src: $__jqv_src, join: $__jqv_join}
+
+# a join to values: .[] | {id, direct_reports: .direct_reports[]?}
+path(.[]) as $__jqv_src | getpath($__jqv_src)
+  | path(.direct_reports[]?) as $__jqv_join | {id, direct_reports: getpath($__jqv_join)}
+  | {row: ., src: $__jqv_src, join: $__jqv_join}
+```
+
+These give the same rows in the same order as the program on show; the tests check that
+against the plain program, after later stages too. The program on show doesn't change
+(§25 rule 1).
+
+Tracking uses this: on a joined column the tree lands on the element itself
+(`.[0].direct_reports[2]`, `.prizes[0].laureates[1].firstname`). The outer columns still land
+on the record's own fields.
+
+### 34.2 The gutter
+
+- **What it shows.** The index into each array on the way down, outermost first, joined by
+  `·`: `37` for `.[37]`, `3·1` for `.prizes[3].laureates[1]` or for `.[3].direct_reports[1]`.
+  The header is `src`. The labels are dim, so they read as chrome rather than data.
+- **No sources.** When a program can't be tracked (it doesn't start with picks), the rows
+  are numbered from 1 under the header `row`. The header says which kind of number it is.
+- **A view, not a stage.** Nothing goes into the program. For a row number in the output,
+  to rank or filter on, use ordinality (V-025), which writes jq.
+- **Option.** `:set index` / `:set noindex` and `index = false` in config.toml. On by
+  default. The columns are fitted again around the gutter when it changes.
+
+### 34.3 Later
+
+- The cursor row's whole source as a jq path in the status line (`.prizes[3].laureates[1]`),
+  for `y` to copy.
+- Tree → table (§33.2) can use the same sources to mark the row of a record or element.
+
+## 35. The code pane: first slice (plan, owner 2026-12-01, T-029)
+
+The next session starts on the IDE (§32): the code pane, beside the tree and the table. The
+REPL has already tried out most of what it needs (Q-049 buffer mode, F5 and ctrl+up/down to
+run to the cursor, checks, Tab, the context line, F8 layout), so this first slice is mostly
+putting that into a pane, with little new design.
+
+### 35.1 The Work layout
+
+The third layout from §25, beside Read and Pick: three panes, **code · tree · table**. A
+starting arrangement, to settle in use:
+
+```
+┌ code (program.jq) ──────┬ tree ───────────────┐
+│ def fills: …            │ ▸ [0] {…}           │
+│ .[]                     │   [1] {…}           │
+│ ▸| select(.type == …)   │                     │
+│ | {id, qty}             ├ table ──────────────┤
+│                         │ src id    qty       │
+│                         │   3 A-17  1200      │
+└─────────────────────────┴─────────────────────┘
+```
+
+F6 moves focus round all three panes, F7 switches layouts, F9 zooms the pane with focus. F8
+stays tracking.
+
+### 35.2 First slice
+
+1. **Load.** `:load file.jq` (as the REPL's) or `jqv -f prog.jq data.json` puts a program in
+   the code pane, read into units by `internal/program`. `:w` writes it back. `*` in the
+   pane's title until it is written.
+2. **Edit.** The `internal/editor` buffer in a pane: line numbers, scrolling, colour from
+   `jqsyntax`, the checks' marks. The keys are the REPL's buffer mode for now. Vi mode is
+   Q-051's job later.
+3. **Run to the cursor.** F5 runs main up to the stage the cursor is in, as the REPL's F5
+   does. The result goes to the workspace, the same `Run` the builder gives, so the tree and
+   table panes show it with no changes. Inside a def it runs the def on its input (the taps
+   of Q-032), or says that isn't done yet.
+4. **No gestures write the code.** The builder's keys are off while the code pane is in
+   charge (§32.1). The inspector (T-031) comes later.
+
+### 35.3 To find out
+
+- **The tree.** Does it show the document, or the input of the cursor's stage, as the stage
+  cursor does (§28.2)? The latter is likely, as it is the debugger's view.
+- **The table.** Rows are tracked only when main starts with picks. A hand-written program
+  usually doesn't, so the table shows `row` numbers. Could the grain be found from the
+  program's first `.xs[]` instead?
+- **shift+enter.** Bubble Tea v1 on Windows has no key that breaks a line everywhere (T-028).
+  The REPL's buffer mode uses enter. A full pane may make the v2 migration worth doing.
+- **The REPL.** Does it sit under the panes as a console (T-029's PowerShell ISE picture),
+  or stay its own program for now?

@@ -45,7 +45,7 @@ const sideBySide = 120
 // New builds a viewer over a parsed document.
 func New(title string, root *doc.Node) Model {
 	ws := NewWorkspace(title, root)
-	m := Model{ws: ws, treePane: newTreePane(ws), table: tablePane{ws: ws}}
+	m := Model{ws: ws, treePane: newTreePane(ws), table: tablePane{ws: ws, index: true}}
 	m.resize(80, 24)
 	return m
 }
@@ -73,7 +73,17 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.arrange()
 		m.reveal()
 	}
+	m.syncIndex()
 	return m, cmd
+}
+
+// syncIndex hands :set index (an option of the tree's, as every option is) to the table, and
+// fits its columns again round the gutter when it changes.
+func (m *Model) syncIndex() {
+	if m.table.index != m.index {
+		m.table.index = m.index
+		m.table.scroll()
+	}
 }
 
 // key handles the workbench's own keys, and hands the rest to the pane with focus. The tree's

@@ -33,6 +33,8 @@ var options = []option{
 		flag: func(m *treePane) *bool { return &m.lock }},
 	{name: "track", what: "the tree follows the table's cursor to the row's record (f8)",
 		flag: func(m *treePane) *bool { return &m.track }, on: true},
+	{name: "index", what: "the table's gutter: each row's index in the document (37, 3·1)",
+		flag: func(m *treePane) *bool { return &m.index }, on: true},
 	{name: "depth", what: "how far the document is open at the start (z1–z9 for now)",
 		num: func(m *treePane) *int { return &m.depth }, least: 1, def: 1,
 		after: func(m *treePane) {
