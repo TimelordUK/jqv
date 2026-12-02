@@ -194,7 +194,7 @@ filtered (the order rows for one order id), built by R-005 verbs, not typed out.
 | T-006 | Mouse: click to open/close, wheel to scroll | later | idea |
 | T-007 | OSC 52 copy for SSH sessions | later | idea |
 | T-008 | Themes (the palette is one table today) | later | idea |
-| T-009 | Long strings: wrap or show in a detail pane rather than only truncate | M1 | idea |
+| T-009 | Long strings: wrap or show in a detail pane rather than only truncate. 2026-12-02 built as the viewer (DESIGN §36): enter on a value or a table cell reads it whole, wrapped and scrolled; b decodes base64, J lays JSON in a string out, Y copies what is on show; y and Y in the table | M1 | done |
 | T-010 | Single-key bulk open/close from the cursor: `L` opens the whole subtree, `H` closes everything below but keeps the node open (outline). `zo`/`zc` stay | M1 | done |
 | T-011 | Jump labels, like flash.nvim / leap / hop (DESIGN §9.1): press the jump key, type one or two characters, every visible match gets a short label, press the label to land. Reaches anything on screen in 3–4 keys | M1 | idea |
 | T-012 | `?` is for backward search (V-007), so help moves to `F1` (owner, 2026-10-28: a natural vim environment) | M1 | done |

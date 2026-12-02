@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"encoding/json"
 	"reflect"
 
 	"github.com/TimelordUK/jqv/internal/doc"
@@ -32,6 +33,43 @@ func (m *Model) reveal() {
 	row, opened := m.tree.Peek(n)
 	m.tracked = opened
 	m.place(row)
+}
+
+// cell is enter, y and Y on the table's cursor cell (T-009): the viewer on its value, or its
+// path or value copied, as in the tree. The path is the document's, found through the row's
+// source, when the cell is a value there as it is; a value the program made has none.
+func (m *Model) cell(k string) {
+	if m.table.layout == nil || m.table.rows() == 0 {
+		return
+	}
+	v := m.table.layout.Rows.Row(m.table.row)[m.table.layout.Columns[m.table.col].Name]
+	path := ""
+	if out := m.ws.Result(); m.onDocument() && len(out.Srcs) == m.table.rows() {
+		if n := m.source(out); n != nil && reflect.DeepEqual(n.Value(), v) {
+			path = n.Path()
+		}
+	}
+	switch k {
+	case "enter":
+		m.openValue(path, v)
+	case "y":
+		if path == "" {
+			m.status = "no path: this value was made by the program"
+			return
+		}
+		m.yank(path, "path")
+	case "Y":
+		s, ok := v.(string)
+		if !ok {
+			b, err := json.MarshalIndent(v, "", "  ")
+			if err != nil {
+				m.status = err.Error()
+				return
+			}
+			s = string(b)
+		}
+		m.yank(s, "value")
+	}
 }
 
 // source is the node in the tree that the table's cursor row and column came from, or nil.

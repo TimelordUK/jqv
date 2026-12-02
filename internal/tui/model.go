@@ -47,6 +47,7 @@ type treePane struct {
 	matched *doc.Node // the block % or ]} last went to the end of; % at that end returns to it
 
 	tracked []*doc.Node // what following the table opened, closed again on the next row
+	value   *valueView  // a value read whole (T-009); nil when the viewer is closed
 
 	// The prompt line. While typing after /, ? or :, prompt is that character and input the text.
 	prompt  string
@@ -133,6 +134,9 @@ func (m treePane) listRows() int {
 
 func (m *treePane) key(k string) tea.Cmd {
 	m.status = ""
+	if m.value != nil {
+		return m.valueKey(k)
+	}
 	if m.help {
 		h := m.bodyHeight()
 		switch k {
@@ -242,6 +246,10 @@ func (m *treePane) key(k string) tea.Cmd {
 			m.tree.Toggle(n)
 		}
 	case "enter":
+		if !n.IsContainer() { // T-009: a value is read whole
+			m.openValue(n.Path(), n.Value())
+			return nil
+		}
 		if n.Parent != nil || !m.tree.Expanded(n) {
 			m.tree.Toggle(n)
 		}

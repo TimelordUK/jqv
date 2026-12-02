@@ -95,7 +95,8 @@ Vim-shaped, inside the TUI only. Chords use a pending first key shown in the sta
 | `j` `k` / arrows | down / up |
 | `h` / left | close this container, or go to the parent |
 | `l` / right | open this container, or step into it |
-| `enter` / space | toggle |
+| `enter` | on a value: the viewer, the value whole (§36, T-009); on an object or array, toggle |
+| space | on a field, pick it (§26); on an object or array, toggle |
 | `gg` `G` / home end | top / bottom |
 | `ctrl+f` `ctrl+b` / pgdn pgup | page down / up |
 | `ctrl+d` `ctrl+u` | half page |
@@ -3079,3 +3080,30 @@ stays tracking.
   The REPL's buffer mode uses enter. A full pane may make the v2 migration worth doing.
 - **The REPL.** Does it sit under the panes as a console (T-029's PowerShell ISE picture),
   or stay its own program for now?
+
+## 36. The viewer: a value read whole (built, owner 2026-12-02, T-009)
+
+From daily use on a Solace message scraper (`testdata/devops-message.json`, redacted): a
+message's `payloadBase64` and `payload` are long, and the tree's row and the table's cell cut
+them. Wrapping in the tree itself would make one row many and the tree hard to move about, so
+the value opens on its own instead.
+
+- **`enter` on a value** in the tree, or on a cell in the table, opens the viewer over the
+  panes: a title (`.payloadBase64 · string · 868 chars`), the text, and a status line. `enter`
+  did nothing on a value before; on an object or array it still toggles.
+- **Wrapped hard** at the width, as base64 has no spaces to wrap at; tabs as four spaces.
+  `j` `k` `ctrl+d` `ctrl+u` `ctrl+f` `ctrl+b` `g` `G` scroll, as in the help (T-033). Only the
+  lines on screen are drawn; the wrapping is made once for a width.
+- **`b` decodes base64, `J` lays JSON out**, each a toggle and one over the other, so
+  `payloadBase64` reads as the document it carries: `b` then `J`. JSON is laid out with its
+  keys in the order written (§1). Either is refused, with the reason on the status line,
+  when the text won't take it: `not base64`, `decodes to 312 bytes that aren't text`,
+  `not JSON: …`. On opening, the status line says which would work (`b decodes it · J lays it
+  out`), so they are found without the help.
+- **`Y` copies what is on show**, decoded and laid out when it is; `y` the path. In the table
+  `y` and `Y` work on the cell directly. A cell's path is the document's, found through the
+  row's source (§33, §34) when the cell is a value there as it is; a value the program made
+  has none, and `y` says so.
+- **Later:** a decoded JSON payload opened as a document of its own, tree and picks and all, is
+  the inspector's scratch document (T-031). `/` inside the viewer, when a payload is long
+  enough to want it.

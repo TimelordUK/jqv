@@ -47,7 +47,8 @@ var keymap = []keyGroup{
 	{"Open and close", []binding{
 		{"l right", "open, or step into"},
 		{"h left", "close, or go to parent"},
-		{"enter space", "toggle"},
+		{"enter", "on a value: read it whole in the viewer; on an object or array, toggle"},
+		{"space", "toggle"},
 		{"L", "open everything under the cursor"},
 		{"H", "fold everything under the cursor"},
 		{"zo zc", "open / close subtree"},
@@ -62,6 +63,7 @@ var keymap = []keyGroup{
 		{"f8", "tracking: the tree follows the table's cursor to the row's record and field; again to stop (:set track)"},
 		{"f9", "zoom the pane with focus"},
 		{"", "in the table: j k up down ctrl+d ctrl+u ctrl+f ctrl+b pgup pgdown G end home move · h l left right 0 $ columns"},
+		{"", "in the table: enter on a cell reads it whole · y Y copy its path / value"},
 	}},
 	{"Stages (DESIGN §28)", []binding{
 		{"J K", "the stage cursor: the tree shows what goes into a stage, the table what comes out; J past the last locks it"},
@@ -76,6 +78,7 @@ var keymap = []keyGroup{
 	{"Copy", []binding{
 		{"y", "jq path of the cursor node"},
 		{"Y", "value of the cursor node: a string as its text, anything else as JSON"},
+		{"", "in the viewer (enter on a value): j k ctrl+d ctrl+u g G scroll · b base64 decoded · J JSON laid out · Y copy what is on show · y path · esc q enter close"},
 	}},
 	{"Commands", []binding{
 		{":", "command line"},

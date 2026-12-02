@@ -1,0 +1,36 @@
+{
+  "timestamp": "2026-01-15T10:00:00.0000000Z",
+  "namespace": "DEV-Admin",
+  "messageId": "ea21f8f1-6e81-493c-853c-e827589338de",
+  "correlationId": null,
+  "senderHostName": "dev-host-01",
+  "senderChannelName": "ServiceBus.Broadcast2",
+  "messageType": "NORMAL",
+  "payloadSize": 649,
+  "payloadBase64": "eyIkaWQiOiIxIiwiJHR5cGUiOiJTeXN0ZW0uQ29sbGVjdGlvbnMuR2VuZXJpYy5EaWN0aW9uYXJ5YDJbW1N5c3RlbS5TdHJpbmcsIFN5c3RlbS5Qcml2YXRlLkNvcmVMaWJdLFtTeXN0ZW0uT2JqZWN0LCBTeXN0ZW0uUHJpdmF0ZS5Db3JlTGliXV0sIFN5c3RlbS5Qcml2YXRlLkNvcmVMaWIiLCIkbnJiZlR5cGVOYW1lIjoiUmVxdWVzdE1lc3NhZ2UiLCI8TWVzc2FnZT5rX19CYWNraW5nRmllbGQiOnsiJGlkIjoiMiIsIiR0eXBlIjoiU3lzdGVtLkNvbGxlY3Rpb25zLkdlbmVyaWMuRGljdGlvbmFyeWAyW1tTeXN0ZW0uU3RyaW5nLCBTeXN0ZW0uUHJpdmF0ZS5Db3JlTGliXSxbU3lzdGVtLk9iamVjdCwgU3lzdGVtLlByaXZhdGUuQ29yZUxpYl1dLCBTeXN0ZW0uUHJpdmF0ZS5Db3JlTGliIiwiJG5yYmZUeXBlTmFtZSI6IlBpbmdSZXF1ZXN0In0sIkJ1c01lc3NhZ2VCYXNlKzxCdXNJbnN0YW5jZUlkPmtfX0JhY2tpbmdGaWVsZCI6IjUzYzQxZjc3LTA3YWUtNGEyMi04ODAzLThiZTlhZWUzNDg4NSIsIkJ1c01lc3NhZ2VCYXNlKzxSZXF1ZXN0SWQ+a19fQmFja2luZ0ZpZWxkIjoiZWEyMWY4ZjEtNmU4MS00OTNjLTg1M2MtZTgyNzU4OTMzOGRlIiwiQnVzTWVzc2FnZUJhc2UrPE5hbWVzcGFjZT5rX19CYWNraW5nRmllbGQiOiJERVYtQWRtaW4ifQ==",
+  "payload": "{\"$id\":\"1\",\"$type\":\"System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib],[System.Object, System.Private.CoreLib]], System.Private.CoreLib\",\"$nrbfTypeName\":\"RequestMessage\",\"<Message>k__BackingField\":{\"$id\":\"2\",\"$type\":\"System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib],[System.Object, System.Private.CoreLib]], System.Private.CoreLib\",\"$nrbfTypeName\":\"PingRequest\"},\"BusMessageBase+<BusInstanceId>k__BackingField\":\"53c41f77-07ae-4a22-8803-8be9aee34885\",\"BusMessageBase+<RequestId>k__BackingField\":\"ea21f8f1-6e81-493c-853c-e827589338de\",\"BusMessageBase+<Namespace>k__BackingField\":\"DEV-Admin\"}",
+  "kind": "broadcast",
+  "serializer": "BinarySerializer",
+  "headers": {
+    "Compress": "False",
+    "RequestId": "ea21f8f1-6e81-493c-853c-e827589338de",
+    "BusInstanceId": "53c41f77-07ae-4a22-8803-8be9aee34885",
+    "Namespace": "DEV-Admin"
+  },
+  "type": "RequestMessage",
+  "scope": "DEV-Admin",
+  "sequence": 2,
+  "payloadDecoded": {
+    "$id": "1",
+    "$type": "System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib],[System.Object, System.Private.CoreLib]], System.Private.CoreLib",
+    "$nrbfTypeName": "RequestMessage",
+    "<Message>k__BackingField": {
+      "$id": "2",
+      "$type": "System.Collections.Generic.Dictionary`2[[System.String, System.Private.CoreLib],[System.Object, System.Private.CoreLib]], System.Private.CoreLib",
+      "$nrbfTypeName": "PingRequest"
+    },
+    "BusMessageBase+<BusInstanceId>k__BackingField": "53c41f77-07ae-4a22-8803-8be9aee34885",
+    "BusMessageBase+<RequestId>k__BackingField": "ea21f8f1-6e81-493c-853c-e827589338de",
+    "BusMessageBase+<Namespace>k__BackingField": "DEV-Admin"
+  }
+}

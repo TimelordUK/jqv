@@ -47,6 +47,9 @@ func (m treePane) view() string {
 	var b strings.Builder
 	rows := m.tree.Rows()
 	h := m.bodyHeight()
+	if m.value != nil {
+		return m.valueLines()
+	}
 	if m.help {
 		lines := m.helpLines(m.width)
 		for i := m.helpTop; i < m.helpTop+h; i++ {

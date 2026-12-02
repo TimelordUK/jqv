@@ -90,7 +90,7 @@ func (m *Model) syncIndex() {
 // prompt and the help take every key while they are open.
 func (m *Model) key(msg tea.KeyMsg) tea.Cmd {
 	k := msg.String()
-	if m.prompt == "" && !m.help {
+	if m.prompt == "" && !m.help && m.value == nil {
 		switch k {
 		case "f6", "f7", "f8", "f9":
 			m.status = ""
@@ -154,6 +154,10 @@ func (m *Model) key(msg tea.KeyMsg) tea.Cmd {
 		}
 		if m.layout == pickLayout && m.focus == focusTable && k != "f1" {
 			m.status = ""
+			if k == "enter" || k == "y" || k == "Y" {
+				m.cell(k)
+				return nil
+			}
 			return m.table.key(k)
 		}
 	}
@@ -196,7 +200,7 @@ func (m *Model) arrange() {
 	h := max(1, m.height-1)
 	t, tb := &m.treePane, &m.table
 	switch {
-	case m.layout == readLayout || m.help || (m.zoom && m.focus == focusTree):
+	case m.layout == readLayout || m.help || m.value != nil || (m.zoom && m.focus == focusTree):
 		t.width, t.height = m.width, h
 	case m.zoom:
 		tb.width, tb.height = m.width, h
@@ -218,7 +222,7 @@ func (m *Model) arrange() {
 func (m Model) View() string {
 	head := m.header() + "\n"
 	switch {
-	case m.layout == readLayout || m.help || (m.zoom && m.focus == focusTree):
+	case m.layout == readLayout || m.help || m.value != nil || (m.zoom && m.focus == focusTree):
 		return head + m.treePane.view()
 	case m.zoom:
 		return head + m.table.view()
