@@ -72,6 +72,7 @@ var keymap = []keyGroup{
 		{"!", "as = but anything except this value: != ; on a filter, added with and"},
 		{"< >", "on a number or a string: below / above this value, type-guarded where the column is mixed; on a filter, added with and"},
 		{"~", "on a filter: turn it round, everything it let through left out; again to undo"},
+		{"@", "on a string holding JSON (or base64 of it), in the document: decode it there, a prelude before every stage; again to undo"},
 		{"D", "delete the stage under the cursor"},
 		{"u", "undo the last change to the program"},
 	}},

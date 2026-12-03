@@ -1,7 +1,6 @@
 package shape
 
 import (
-	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -90,8 +89,7 @@ func KeyText(k string) string {
 	if isIdent(k) {
 		return k
 	}
-	q, _ := json.Marshal(k)
-	return string(q)
+	return doc.Quote(k)
 }
 
 // Keys are the object keys seen here, in the order first seen.

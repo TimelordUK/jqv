@@ -75,8 +75,17 @@ func keySegment(k string) string {
 	if isIdent(k) {
 		return "." + k
 	}
-	q, _ := json.Marshal(k)
-	return "." + string(q)
+	return "." + Quote(k)
+}
+
+// Quote is s as a JSON (and jq) string literal, written as it is: encoding/json would escape
+// < > & for HTML, which is right in a web page and only noise in a jq path.
+func Quote(s string) string {
+	var b strings.Builder
+	e := json.NewEncoder(&b)
+	e.SetEscapeHTML(false)
+	_ = e.Encode(s)
+	return strings.TrimSuffix(b.String(), "\n")
 }
 
 func isIdent(s string) bool {

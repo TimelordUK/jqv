@@ -82,6 +82,9 @@ func (m treePane) view() string {
 
 func (m Model) header() string {
 	left := " jqv  " + m.ws.Doc().Name
+	if pre := m.ws.Prelude(); len(pre) > 0 {
+		left += "  ·  prelude: " + strings.Join(pre, " | ")
+	}
 	if st, at := m.ws.Stages(), m.ws.At(); len(st) > 1 || at > 0 {
 		switch {
 		case at == len(st):

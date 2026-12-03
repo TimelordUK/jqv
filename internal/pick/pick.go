@@ -7,7 +7,6 @@
 package pick
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -424,8 +423,7 @@ func key(k string) string {
 	if ident(k) {
 		return k
 	}
-	q, _ := json.Marshal(k)
-	return string(q)
+	return doc.Quote(k)
 }
 
 // keywords are quoted too: `{if}` and `.end` don't parse in every jq.

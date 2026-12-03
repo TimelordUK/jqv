@@ -19,9 +19,13 @@ func do(m Model, keys string) Model {
 	for _, k := range strings.Fields(keys) {
 		next, cmd := m.Update(key(k))
 		m = next.(Model)
-		if cmd != nil {
-			if msg, ok := cmd().(ranMsg); ok {
-				m = send(m, msg)
+		for cmd != nil { // a prelude's run brings the stages' run after it
+			msg := cmd()
+			cmd = nil
+			switch msg.(type) {
+			case ranMsg, preludeMsg:
+				next, cmd = m.Update(msg)
+				m = next.(Model)
 			}
 		}
 	}

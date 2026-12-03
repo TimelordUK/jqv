@@ -46,6 +46,7 @@ type treePane struct {
 	status  string    // one-shot message, cleared by the next key
 	matched *doc.Node // the block % or ]} last went to the end of; % at that end returns to it
 
+	want    string      // the path to land on when the document is reloaded (DESIGN §37)
 	tracked []*doc.Node // what following the table opened, closed again on the next row
 	value   *valueView  // a value read whole (T-009); nil when the viewer is closed
 
@@ -262,6 +263,8 @@ func (m *treePane) key(k string) tea.Cmd {
 	case "x":
 		m.scroll()
 		return m.join(n) // DESIGN §29: a cross join to this array
+	case "@":
+		return m.decode(n) // DESIGN §37.3: a JSON string decoded in the document, or back
 	case "y":
 		m.yank(n.Path(), "path")
 	case "Y":
@@ -796,6 +799,72 @@ func (m *treePane) where(n *doc.Node, cond func([]string, *doc.Node) (string, er
 // plain is a condition that can't fail, as where takes one that can.
 func plain(f func([]string, *doc.Node) string) func([]string, *doc.Node) (string, error) {
 	return func(ks []string, n *doc.Node) (string, error) { return f(ks, n), nil }
+}
+
+// decode is @ (Q-081): a prelude stage decoding the JSON string at n, or taking that back
+// on what it decoded. Only on the document, as a prelude comes before every stage.
+func (m *treePane) decode(n *doc.Node) tea.Cmd {
+	if !m.onDocument() {
+		m.status = "@ decodes in the document: K to the first stage"
+		return nil
+	}
+	m.want = n.Path()
+	cmd, err := m.ws.Decode(n)
+	if err != nil {
+		m.status = err.Error()
+	}
+	return cmd
+}
+
+// reload shows the document the stages now see, after the prelude changed it (DESIGN §37):
+// a new tree, opened as at the start, the cursor back on the path it was on, or as near as
+// the new tree has.
+func (m *treePane) reload() {
+	path := m.want
+	if path == "" {
+		path = m.Cursor().Path()
+	}
+	m.want = ""
+	m.doc = m.ws.Doc()
+	m.nodes = 0
+	m.doc.Root.Walk(func(*doc.Node) bool { m.nodes++; return true })
+	m.tree = tree.New(m.doc.Root)
+	m.docTree, m.docCursor, m.docTop = m.tree, 0, 0
+	m.cursor, m.top = 0, 0
+	m.query, m.matches = find.Query{}, nil
+	for p := path; p != ""; p = upPath(p) {
+		if n := nodeAt(m.doc.Root, p); n != nil {
+			m.land(n)
+			break
+		}
+	}
+}
+
+// nodeAt is the node under root whose path is p, or nil.
+func nodeAt(root *doc.Node, p string) *doc.Node {
+	var found *doc.Node
+	root.Walk(func(n *doc.Node) bool {
+		if found != nil {
+			return false
+		}
+		if n.Path() == p {
+			found = n
+			return false
+		}
+		return strings.HasPrefix(p, n.Path()) || n.Parent == nil
+	})
+	return found
+}
+
+// upPath is p less its last step, "" past the root.
+func upPath(p string) string {
+	if p == "." || p == "" {
+		return ""
+	}
+	if i := strings.LastIndexAny(p, ".["); i > 0 {
+		return p[:i]
+	}
+	return "."
 }
 
 // onDocument says whether the tree is showing the document, rather than what a stage gets.

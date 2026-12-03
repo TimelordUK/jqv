@@ -122,3 +122,19 @@ func FuzzParse(f *testing.F) {
 		}
 	})
 }
+
+// A key with < > & in it is quoted as written, not HTML-escaped as encoding/json does by
+// default: `."<Message>k__BackingField"`, not `."<Message>k__BackingField"`.
+func TestPathOddKeys(t *testing.T) {
+	root, err := ParseBytes([]byte(`{"<Message>k__BackingField": {"a&b": 1}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := root.Children[0].Children[0]
+	if got, want := n.Path(), `."<Message>k__BackingField"."a&b"`; got != want {
+		t.Errorf("path %s, want %s", got, want)
+	}
+	if got := Quote(`a"<b>`); got != `"a\"<b>"` {
+		t.Errorf("Quote %s", got)
+	}
+}

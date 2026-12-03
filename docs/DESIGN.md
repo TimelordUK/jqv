@@ -3107,3 +3107,80 @@ the value opens on its own instead.
 - **Later:** a decoded JSON payload opened as a document of its own, tree and picks and all, is
   the inspector's scratch document (T-031). `/` inside the viewer, when a payload is long
   enough to want it.
+
+## 37. The prelude: transforming the document before anything is picked (owner 2026-12-03, Q-082)
+
+Every gesture so far works on rows: picks lift them from the document as loaded, and filters,
+joins and sorts follow. Some transformations come before any of that. A message whose body is
+JSON in a string (learn/08) has to be decoded before anything in the body can be picked, and
+outside jqv that means running jq first and loading its output, which loses the step: the
+program no longer reproduces the result from the file.
+
+### 37.1 What a prelude is
+
+A **prelude** is the stages at the head of the program that keep the document a document:
+they reshape it, and give exactly one value. They are recognised from the text, like every
+other stage kind:
+
+- an update or assignment, `PATH |= f` or `PATH = f`: `.payload |= fromjson`,
+  `.[].payload |= (fromjson? // .)`;
+- a merge onto the document, `. + {…}`: `. + {payloadJson: (.payload | fromjson)}`;
+- a deletion, `del(…)`: `del(.payloadBase64)`.
+
+Only leading stages count: once something else comes, the rest is rows.
+
+### 37.2 How it works
+
+1. **The prelude's output is the document the rest sees.** The workspace runs it once on the
+   loaded document, off the keystroke path, and keeps its one value as a derived document.
+   The tree shows that, so browsing, search, the viewer and picks all work on the decoded
+   body. The stages after it run on it, and row tracking (§33) is relative to it.
+2. **The text is still the truth.** The program is the prelude and the stages, joined by
+   pipes: `.payload |= fromjson | {type, ping: .payload."<Message>k__BackingField"."$nrbfTypeName"}`.
+   Undo goes back through prelude changes as through any other.
+3. **One value or it is refused.** A prelude that gives several values, or none, or fails,
+   leaves the document as it was and says why.
+4. **The header says a prelude is on:** `jqv  devops-message.json  ·  prelude: .payload |= fromjson`.
+
+### 37.3 The first gesture: decode (Q-081)
+
+`@` on a string in the document (not on a stage's input) that reads as JSON writes
+`PATH |= fromjson`; on one that is base64 of JSON, `PATH |= (@base64d | fromjson)`. The tree
+reloads with the string now the object it held, the cursor on it. `@` on that object again
+takes the decode away. The path is the cursor's, with each array index made `[]`: on
+`.[3].payload` in a file of messages, `.[].payload |= (fromjson? // .)`, every message's
+payload decoded and a payload that isn't JSON left as it was (learn/08). `@` is jq's sign for
+its formats (`@base64d`, `@csv`); it is free in the tree.
+
+Decoding in place is the default. Keeping the string beside the decoded body,
+`. + {payloadJson: …}`, is a later choice for when use asks for it.
+
+### 37.4 Built (2026-12-03), and its limits
+
+`pick.SplitPrelude` and `pick.IsPrelude` read the prelude from the text, and `pick.Decode`
+writes `@`'s stage. The Workspace keeps the prelude apart from the stages: it runs it once on
+the loaded document (`preludeMsg`), keeps the one value as the document `Doc()` gives, and
+runs the stages on that. The tree pane swaps to it and lands back on the path it was on.
+`Text()` is the whole program, prelude first, and undo steps back through prelude changes.
+Tested on `devops-message.json` (decode, base64, undo, `@` again) and `devops-messages.json`,
+three messages: `@` on one payload decodes all of them, and picks from the decoded bodies give
+`.[].payload |= (fromjson? // .) | .[] | {namespace, "$nrbfTypeName": .payload."<Message>k__BackingField"."$nrbfTypeName"}`.
+
+Building it found a bug in key quoting. `encoding/json` escapes `<` `>` `&` for HTML, so the
+path to `<Message>k__BackingField` came out as `."\u003cMessage\u003ek__BackingField"`, in the
+status line, in `y`, and in what picks wrote. `doc.Quote` writes keys as they are, and paths,
+picks, shape briefs and Tab all use it.
+
+- **A lone object isn't records.** `devops-message.json` is one message, and picks want an
+  array of records, so on it `@` decodes and the tree shows the body, but space still refuses
+  (Q-083).
+- **A payload that stays a string beside ones that decoded.** `(fromjson? // .)` leaves a
+  payload that isn't JSON as text. A pick through it, `.payload.x`, then fails on that
+  message, in jqv as in jq. Picks through a mixed place need a guard or `?` (with GRID's
+  traps), later.
+- **Key order inside a decoded body** is gojq's, sorted, as the body was a string when the
+  document's key order was read.
+- **The REPL** reads the same program, so `:wq` hands back the prelude with the rest. The
+  REPL has no tree to decode from, so `@` is the TUI's.
+- More prelude gestures, such as delete a field, rename and keep beside, are the same mechanism:
+  each writes one recognised stage at the head.

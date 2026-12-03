@@ -1,7 +1,6 @@
 package assist
 
 import (
-	"encoding/json"
 	"regexp"
 	"strconv"
 	"strings"
@@ -189,8 +188,7 @@ func everyKey(ks []*shape.Shape, objects int) editor.Candidate {
 // else quoted ({"a b"} is {"a b": ."a b"}), keywords too, as older jq won't take {if}.
 func shorthand(k string) string {
 	if ts := jqsyntax.Lex(k); len(ts) == 1 && ts[0].Kind == jqsyntax.Keyword {
-		q, _ := json.Marshal(k)
-		return string(q)
+		return doc.Quote(k)
 	}
 	return shape.KeyText(k)
 }

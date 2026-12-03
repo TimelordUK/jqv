@@ -60,6 +60,15 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.resize(msg.Width, msg.Height)
+	case preludeMsg:
+		next, ok, err := m.ws.ranPrelude(msg)
+		if err != nil {
+			m.status = err.Error()
+		}
+		if ok {
+			m.reload()
+		}
+		cmd = next
 	case ranMsg:
 		if m.ws.ran(msg) {
 			m.table.refresh(m.ws.Columns())

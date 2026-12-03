@@ -2,6 +2,9 @@ package tui
 
 import (
 	"context"
+	"fmt"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -20,7 +23,10 @@ type Workspace struct {
 	Docs  []*Document // a list from the start; one until several are opened (§25)
 	Focus int         // the document that is `.`; every other would be $name
 
-	program string
+	program string        // the stages' text, without the prelude
+	prelude []string      // the leading stages that keep the document a document (DESIGN §37)
+	pre     *Document     // the prelude's one value, the document the rest sees; nil with no prelude
+	preGen  int           // the latest prelude run asked for
 	stages  pick.Pipeline // the program read back as stages (DESIGN §28); never kept apart from it
 	at      int           // the stage cursor (§28.2): an index into stages, len(stages) the empty slot after the last
 	result  Run           // what the cursor's stage gives: the table
@@ -89,11 +95,32 @@ func NewWorkspace(name string, root *doc.Node) *Workspace {
 	return &Workspace{Docs: []*Document{{Name: name, Root: root}}}
 }
 
-// Doc is the document in focus.
-func (w *Workspace) Doc() *Document { return w.Docs[w.Focus] }
+// Doc is the document the program's stages see: the prelude's output when there is one
+// (DESIGN §37), else the document in focus as loaded.
+func (w *Workspace) Doc() *Document {
+	if w.pre != nil {
+		return w.pre
+	}
+	return w.Docs[w.Focus]
+}
 
-// Program is the program on show; "" when there is none.
+// Program is the stages after the prelude; "" when there are none.
 func (w *Workspace) Program() string { return w.program }
+
+// Prelude is the program's prelude, its leading stages that reshape the document.
+func (w *Workspace) Prelude() []string { return w.prelude }
+
+// Text is the whole program as it runs on the loaded document: the prelude, then the stages.
+func (w *Workspace) Text() string {
+	return strings.Join(append(slices.Clone(w.prelude), nonEmpty(w.program)...), " | ")
+}
+
+func nonEmpty(s string) []string {
+	if s == "" {
+		return nil
+	}
+	return []string{s}
+}
 
 // Stages is the program as stages, and At the stage cursor: an index into them, or
 // len(Stages()) for the empty slot after the last (DESIGN §28.2).
@@ -129,8 +156,85 @@ func (w *Workspace) Input() (*doc.Node, Run) {
 // SetProgram makes p the program, as typed rather than gestured, with the cursor on its last
 // stage so the table shows all of it, and gives the command that runs it.
 func (w *Workspace) SetProgram(p string) tea.Cmd {
-	st := pick.Parse(p)
-	return w.set(st, max(0, len(st)-1))
+	pre, rest := pick.SplitPrelude(p)
+	st := pick.Parse(rest)
+	w.undo = append(w.undo, w.Text())
+	w.stages, w.program, w.at = st, st.String(), max(0, len(st)-1)
+	if !slices.Equal(pre, w.prelude) {
+		return w.runPrelude(pre)
+	}
+	return w.run()
+}
+
+// Decode is @ on n in the document (Q-081, DESIGN §37.3): a prelude stage that decodes the
+// JSON string at n's path, or, on what such a stage decoded, the stage taken away again.
+func (w *Workspace) Decode(n *doc.Node) (tea.Cmd, error) {
+	path := pick.DecodePath(n)
+	pre := slices.Clone(w.prelude)
+	for i, s := range pre {
+		if strings.HasPrefix(s, path+" |= ") && strings.Contains(s, "fromjson") {
+			w.undo = append(w.undo, w.Text())
+			return w.runPrelude(slices.Delete(pre, i, i+1)), nil
+		}
+	}
+	s, err := pick.Decode(n)
+	if err != nil {
+		return nil, err
+	}
+	w.undo = append(w.undo, w.Text())
+	return w.runPrelude(append(pre, s)), nil
+}
+
+// preludeMsg brings a prelude's run back: the document it gives, or why it gave none.
+type preludeMsg struct {
+	gen     int
+	prelude []string
+	doc     *Document
+	err     error
+}
+
+// runPrelude makes pre the prelude and asks for its run on the loaded document, off the
+// keystroke path; the stages run when it is back (ranPrelude). No prelude is the document
+// as loaded, at once.
+func (w *Workspace) runPrelude(pre []string) tea.Cmd {
+	w.preGen++
+	gen, base, was := w.preGen, w.Docs[w.Focus], w.prelude
+	w.prelude = pre
+	if len(pre) == 0 {
+		w.pre = nil
+		return func() tea.Msg { return preludeMsg{gen: gen} }
+	}
+	text := strings.Join(pre, " | ")
+	return func() tea.Msg {
+		r := base.Session().Run(context.Background(), text, runOptions)
+		switch {
+		case r.Err != nil:
+			return preludeMsg{gen: gen, prelude: was, err: fmt.Errorf("prelude: %v", r.Err)}
+		case len(r.Values) != 1:
+			return preludeMsg{gen: gen, prelude: was, err: fmt.Errorf("a prelude gives one document; %s gives %d values", text, len(r.Values))}
+		}
+		root := doc.FromValues(r.Values, base.Order().Keys).Children[0]
+		root.Parent = nil
+		return preludeMsg{gen: gen, prelude: pre, doc: &Document{Name: base.Name, Root: root}}
+	}
+}
+
+// ranPrelude takes a prelude's run: its document becomes the one the stages see, and they run
+// on it. A prelude that failed is taken back, and the error says why. ok is false for a run
+// a newer one has replaced.
+func (w *Workspace) ranPrelude(m preludeMsg) (cmd tea.Cmd, ok bool, err error) {
+	if m.gen != w.preGen {
+		return nil, false, nil
+	}
+	if m.err != nil {
+		w.prelude = m.prelude
+		if len(w.undo) > 0 {
+			w.undo = w.undo[:len(w.undo)-1]
+		}
+		return nil, false, m.err
+	}
+	w.pre = m.doc
+	return w.run(), true, nil
 }
 
 // SetPicks writes f as the program's picks (space, Q-013), keeping the stages after them.
@@ -198,8 +302,12 @@ func (w *Workspace) Undo() (tea.Cmd, bool) {
 	}
 	p := w.undo[len(w.undo)-1]
 	w.undo = w.undo[:len(w.undo)-1]
-	st := pick.Parse(p)
-	w.program, w.stages, w.at = p, st, min(w.at, len(st))
+	pre, rest := pick.SplitPrelude(p)
+	st := pick.Parse(rest)
+	w.program, w.stages, w.at = st.String(), st, min(w.at, len(st))
+	if !slices.Equal(pre, w.prelude) {
+		return w.runPrelude(pre), true
+	}
 	return w.run(), true
 }
 
@@ -207,7 +315,7 @@ func (w *Workspace) Undo() (tea.Cmd, bool) {
 func (w *Workspace) set(st pick.Pipeline, at int) tea.Cmd {
 	p := st.String()
 	if p != w.program {
-		w.undo = append(w.undo, w.program)
+		w.undo = append(w.undo, w.Text())
 	}
 	w.program, w.stages, w.at = p, st, at
 	return w.run()
