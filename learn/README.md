@@ -15,6 +15,9 @@ quietly drift from what jq does.
 7. [Groups and sets: `unique`, `group_by`, `-`, `IN`](07-groups.md) (repeats in a Path, with
    and without case, keeping the order, `contains` versus `IN`, `INDEX`, records indexed by a
    field with `reduce … += [$r]`)
+8. [JSON inside JSON: `fromjson`, `tojson`, `@base64d`](08-embedded-json.md) (a message's
+   payload decoded and kept in the message with `+` or `|=`, round trip, payloads that
+   aren't JSON, base64)
 
 These pages are also where jqv's reader is worked out (DESIGN §16): each one ends with what
 the page means for jqv.
